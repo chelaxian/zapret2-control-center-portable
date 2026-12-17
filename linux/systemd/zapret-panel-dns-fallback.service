@@ -1,0 +1,8 @@
+[Unit]
+Description=Restore DNS fallback after panel SmartDNS failure
+After=zapret-netns.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/zapret2/panel-linux
+ExecStart=/usr/bin/python3 /opt/zapret2/panel-linux/dns_failure_fallback.py

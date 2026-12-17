@@ -1,0 +1,9 @@
+{
+  "auto_scan_degraded": true,
+  "blockcheck_fallback": false,
+  "startup_update_engine": true,
+  "startup_update_services": true,
+  "startup_update_strategies": true,
+  "startup_update_dns": true,
+  "startup_auto_scan": true
+}

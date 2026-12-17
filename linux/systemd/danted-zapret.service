@@ -1,0 +1,13 @@
+[Unit]
+Description=Dante SOCKS adapter for zapret2 traffic
+After=network.target zapret-netns.service
+Requires=zapret-netns.service
+
+[Service]
+Type=simple
+ExecStart=/sbin/ip netns exec zapretns /usr/sbin/danted -f /etc/danted-zapret.conf
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

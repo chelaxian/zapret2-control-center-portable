@@ -1,0 +1,18 @@
+[Unit]
+Description=Zapret panel SmartDNS in zapretns
+Requires=zapret-netns.service zapret-bootstrap-dns.service
+After=zapret-netns.service zapret-bootstrap-dns.service
+Before=dnsmasq-zapret.service
+OnFailure=zapret-panel-dns-fallback.service
+
+[Service]
+Type=simple
+NetworkNamespacePath=/var/run/netns/zapretns
+WorkingDirectory=/opt/zapret2/panel-linux
+ExecStartPre=/usr/bin/python3 /opt/zapret2/panel-linux/prepare_linux_dns.py
+ExecStart=/lib/ld-musl-x86_64.so.1 /opt/zapret2/panel-linux/smartdns-official/smartdns -f -x -p - -c /opt/zapret2/panel-linux/data/smartdns-linux.conf
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

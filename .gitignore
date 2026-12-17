@@ -1,0 +1,25 @@
+# Runtime state can contain private DNS profiles, selected hosts, and generated credentials.
+panel/data/
+linux/data/
+data/
+**/data/
+**/__pycache__/
+**/*.py[cod]
+*.log
+*.tmp
+*.bak
+*.zip
+*.tar.gz
+*.exe
+*.dll
+*.sys
+linux/smartdns-official/
+linux/opt/
+.DS_Store
+Thumbs.db
+
+# Never put local virtual environments or dotenv secrets in a source export.
+**/.venv/
+.env
+.env.*
+!.env.example

@@ -1,0 +1,15 @@
+[Unit]
+Description=zapret2 isolated network namespace
+After=network-online.target
+Wants=network-online.target
+Before=zapret-bootstrap-dns.service danted-zapret.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+EnvironmentFile=/etc/default/zapret2
+ExecStart=/opt/zapret2/netns/up.sh
+ExecStop=/opt/zapret2/netns/down.sh
+
+[Install]
+WantedBy=multi-user.target

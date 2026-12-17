@@ -1,0 +1,17 @@
+[Unit]
+Description=Authenticated LAN gateway for zapret2 Linux panel
+Requires=zapret-netns.service
+Wants=zapret-panel-backend.service
+After=zapret-netns.service zapret-panel-backend.service
+
+[Service]
+Type=simple
+Environment=TZ=UTC
+EnvironmentFile=/etc/default/zapret2
+WorkingDirectory=/opt/zapret2/panel-linux
+ExecStart=/sbin/ip netns exec zapretns /usr/bin/python3 /opt/zapret2/panel-linux/linux_proxy.py
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

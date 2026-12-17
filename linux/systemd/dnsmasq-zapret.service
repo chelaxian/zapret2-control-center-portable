@@ -1,0 +1,14 @@
+[Unit]
+Description=dnsmasq DNS adapter for zapretns
+After=network.target zapret-netns.service zapret-panel-smartdns.service
+Requires=zapret-netns.service zapret-panel-smartdns.service
+
+[Service]
+Type=simple
+NetworkNamespacePath=/var/run/netns/zapretns
+ExecStart=/usr/sbin/dnsmasq -k -C /etc/dnsmasq-zapret.conf
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

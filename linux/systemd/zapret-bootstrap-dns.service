@@ -1,0 +1,16 @@
+[Unit]
+Description=Bootstrap encrypted DNS for zapret2 SmartDNS
+Requires=zapret-netns.service
+After=network-online.target zapret-netns.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/stubby -C /etc/stubby/zapret-bootstrap.yml
+Restart=on-failure
+RestartSec=3
+DynamicUser=yes
+CacheDirectory=stubby-zapret
+Environment=HOME=/var/cache/private/stubby-zapret
+
+[Install]
+WantedBy=multi-user.target

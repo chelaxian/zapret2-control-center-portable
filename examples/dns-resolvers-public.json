@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "listen_port": 6053,
+  "desired_running": false,
+  "default_resolver": "cloudflare_doh",
+  "resolvers": [
+    {
+      "id": "cloudflare_doh",
+      "name": "Cloudflare DoH",
+      "protocol": "doh",
+      "endpoint": "https://cloudflare-dns.com/dns-query",
+      "enabled": true,
+      "smart": false
+    },
+    {
+      "id": "quad9_dot",
+      "name": "Quad9 DoT",
+      "protocol": "dot",
+      "endpoint": "dns.quad9.net",
+      "enabled": true,
+      "smart": false
+    },
+    {
+      "id": "google_udp",
+      "name": "Google DNS",
+      "protocol": "udp",
+      "endpoint": "8.8.8.8:53",
+      "enabled": true,
+      "smart": false
+    }
+  ],
+  "routes": {}
+}

@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>zapret2 control</title>
+  <link rel="stylesheet" href="/app.css?v=portable-compact-1">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Основная навигация">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">Z2</span>
+        <span><strong>zapret2</strong><small>control center</small></span>
+      </div>
+
+      <nav class="nav-list">
+        <button class="nav-item active" data-page="overview"><span class="nav-icon">01</span>Обзор</button>
+        <button class="nav-item" data-page="services"><span class="nav-icon">02</span>Сервисы</button>
+        <button class="nav-item" data-page="diagnostics"><span class="nav-icon">03</span>Диагностика</button>
+        <button class="nav-item" data-page="strategies"><span class="nav-icon">04</span>Стратегии</button>
+        <button class="nav-item" data-page="catalog"><span class="nav-icon">05</span>Каталог</button>
+        <button class="nav-item" data-page="dns"><span class="nav-icon">06</span>DNS</button>
+        <button class="nav-item" data-page="logs"><span class="nav-icon">07</span>Логи</button>
+        <button class="nav-item" data-page="settings"><span class="nav-icon">08</span>Настройки</button>
+        <button class="nav-item" data-page="peers"><span class="nav-icon">09</span>Панели</button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <label class="switch-row" for="quick-apply">
+          <span><strong>Применять сразу</strong><small>Перезапускать при изменениях</small></span>
+          <input id="quick-apply" type="checkbox" checked>
+          <span class="switch" aria-hidden="true"></span>
+        </label>
+        <div class="version-line">Локальная панель · 127.0.0.1</div>
+      </div>
+    </aside>
+
+    <section class="workspace">
+      <header class="topbar">
+        <div class="topbar-title">
+          <h1 id="page-title">Обзор</h1>
+          <span id="page-subtitle">Состояние обхода и последние измерения</span>
+        </div>
+        <div class="runtime-compact" id="runtime-compact" aria-live="polite">
+          <span class="status-dot unknown"></span><span>Получаю состояние</span>
+        </div>
+        <div class="runtime-actions" aria-label="Управление zapret2">
+          <button class="btn primary" id="btn-start" data-busy-label="Запускаю">Запустить</button>
+          <button class="btn" id="btn-restart" data-busy-label="Перезапускаю">Перезапустить</button>
+          <button class="btn danger-quiet" id="btn-stop" data-busy-label="Останавливаю">Остановить</button>
+          <button class="btn danger-quiet" id="btn-tasks-pause" data-busy-label="Переключаю" aria-pressed="false">Остановить задания</button>
+        </div>
+      </header>
+
+      <div class="task-strip hidden" id="task-strip" aria-live="polite"></div>
+
+      <main class="content">
+        <section class="page active" id="page-overview" data-page-panel="overview">
+          <div class="metric-grid" id="overview-metrics"></div>
+          <div class="overview-grid">
+            <section class="panel recommendations-panel">
+              <div class="section-heading">
+                <div><h2>Что требует внимания</h2><p>Выводы из прямого и обходного замеров</p></div>
+                <button class="icon-text" data-page-link="diagnostics">Открыть диагностику</button>
+              </div>
+              <div id="recommendations" class="recommendation-list skeleton-lines"></div>
+            </section>
+            <section class="panel provider-panel">
+              <div class="section-heading">
+                <div><h2>Канал</h2><p>Провайдер, адреса и DNS-маршрут</p></div>
+                <button class="icon-btn" id="btn-refresh-provider" title="Обновить диагностику" aria-label="Обновить диагностику">↻</button>
+              </div>
+              <div id="provider-summary" class="provider-summary skeleton-lines"></div>
+            </section>
+          </div>
+          <section class="panel service-effect-panel">
+            <div class="section-heading">
+              <div><h2>Эффект по сервисам</h2><p>Доступность до и после обхода без смешения ошибок сервиса и DPI</p></div>
+              <button class="icon-text" data-page-link="services">Управлять сервисами</button>
+            </div>
+            <div class="table-scroll"><table class="data-table" id="overview-services"></table></div>
+          </section>
+          <section class="panel events-panel">
+            <div class="section-heading"><div><h2>Последние события</h2><p>Действия панели и изменения конфигурации</p></div></div>
+            <div id="event-list" class="event-list muted-empty">Событий пока нет</div>
+          </section>
+        </section>
+
+        <section class="page" id="page-services" data-page-panel="services">
+          <div class="page-toolbar">
+            <div class="search-field"><span aria-hidden="true">⌕</span><input id="service-search" type="search" placeholder="Сервис или хост"></div>
+            <select id="service-category" aria-label="Категория сервисов"><option value="">Все категории</option></select>
+            <select id="service-group-by" aria-label="Группировка хостов"><option value="service">По сервисам</option><option value="strategy">По стратегиям</option></select>
+            <span class="toolbar-spacer"></span>
+            <button class="btn" id="btn-add-host">Добавить хост</button>
+            <button class="btn" id="btn-add-service">Новый список</button>
+            <button class="btn primary" data-page-link="catalog">Добавить из каталога</button>
+          </div>
+          <div class="legend-row">
+            <span><i class="status-dot ok"></i>отвечает</span>
+            <span><i class="status-dot warn"></i>HTTP-ошибка, канал жив</span>
+            <span><i class="status-dot bad"></i>подавляется</span>
+            <span><i class="status-dot neutral"></i>другая причина</span>
+          </div>
+          <div id="service-list" class="service-list skeleton-lines"></div>
+        </section>
+
+        <section class="page" id="page-diagnostics" data-page-panel="diagnostics">
+          <div class="page-toolbar diagnostics-actions">
+            <button class="btn primary" id="btn-check-all" data-busy-label="Проверяю">Проверить с текущим режимом</button>
+            <button class="btn" id="btn-baseline" data-busy-label="Ставлю в очередь">Замерить без обхода</button>
+            <button class="btn" id="btn-refresh-diagnostics" data-busy-label="Обновляю">Обновить канал</button>
+            <span class="toolbar-note" id="diagnostic-note"></span>
+          </div>
+          <div class="diagnostics-grid">
+            <section class="panel">
+              <div class="section-heading"><div><h2>Профиль подключения</h2><p>Фактические сетевые параметры</p></div></div>
+              <div id="provider-details" class="kv-list skeleton-lines"></div>
+            </section>
+            <section class="panel">
+              <div class="section-heading"><div><h2>Методы блокировки</h2><p>Классификация по этапу, на котором рвётся запрос</p></div></div>
+              <div id="blocking-methods" class="method-list skeleton-lines"></div>
+            </section>
+          </div>
+          <section class="panel">
+            <div class="section-heading"><div><h2>Матрица измерений</h2><p>Зелёный процент учитывает только ответы и DPI-сбои; DNS/IP/нет сервиса вынесены отдельно</p></div></div>
+            <div class="table-scroll"><table class="data-table" id="diagnostic-table"></table></div>
+          </section>
+        </section>
+
+        <section class="page" id="page-strategies" data-page-panel="strategies">
+          <div class="page-toolbar">
+            <div class="search-field"><span aria-hidden="true">⌕</span><input id="strategy-search" type="search" placeholder="Название, метод или аргумент"></div>
+            <select id="strategy-cost" aria-label="Стоимость стратегии">
+              <option value="">Любая нагрузка</option><option value="low">Низкая</option>
+              <option value="medium">Средняя</option><option value="high">Высокая</option>
+            </select>
+            <select id="strategy-provider" aria-label="Провайдер стратегии">
+              <option value="">Все провайдеры</option>
+            </select>
+            <span class="toolbar-note" id="strategy-count"></span>
+            <button class="btn" id="strategy-refresh" data-busy-label="Проверка…">Обновить</button>
+          </div>
+          <div class="strategy-guide">
+            <strong>Порядок выбора:</strong> сначала рекомендации для определённого провайдера, затем универсальные split/multidisorder, fake, tcpseg и OOB. <span id="strategy-provider-hint">Тяжёлые стратегии применяйте после проверки конкретного сервиса.</span>
+          </div>
+          <div id="strategy-list" class="strategy-groups skeleton-lines"></div>
+        </section>
+
+        <section class="page" id="page-catalog" data-page-panel="catalog">
+          <div class="page-toolbar">
+            <div class="search-field"><span aria-hidden="true">⌕</span><input id="catalog-search" type="search" placeholder="Найти популярный сервис"></div>
+            <select id="catalog-category" aria-label="Категория каталога"><option value="">Все категории</option></select>
+            <select id="catalog-installed" aria-label="Установленные сервисы"><option value="all">Все сервисы</option><option value="installed">Только добавленные</option></select>
+            <span class="toolbar-spacer"></span><button class="btn" id="catalog-refresh-all">Обновить списки</button>
+          </div>
+          <div id="catalog-grid" class="catalog-grid skeleton-lines"></div>
+        </section>
+
+        <section class="page" id="page-dns" data-page-panel="dns">
+          <div class="page-toolbar dns-toolbar">
+            <button class="btn primary" id="btn-dns-start" data-busy-label="Запускаю">Запустить SmartDNS</button>
+            <button class="btn" id="btn-dns-restart" data-busy-label="Перезапускаю">Перезапустить</button>
+            <button class="btn danger-quiet" id="btn-dns-stop" data-busy-label="Останавливаю">Остановить</button>
+            <span class="toolbar-spacer"></span>
+            <button class="btn" id="btn-add-resolver">Добавить резолвер</button>
+          </div>
+          <div class="metric-grid" id="dns-metrics"></div>
+          <div class="dns-notice">
+            <strong>DNS-маршрутизация не является DPI-обходом.</strong>
+            Для георазблокировки выбранный резолвер должен возвращать адреса своего Smart DNS/прокси. Обычные Cloudflare, Quad9 и Google меняют только способ резолвинга.
+          </div>
+          <div class="dns-layout">
+            <section class="panel dns-runtime-panel">
+              <div class="section-heading"><div><h2>Движок</h2><p>Среда выполнения SmartDNS и обхода</p></div></div>
+              <div id="dns-runtime" class="kv-list skeleton-lines"></div>
+              <details class="dns-log-details"><summary>Последние строки журнала</summary><pre id="dns-log" class="code-block">Журнал пока пуст</pre></details>
+            </section>
+            <section class="panel dns-resolver-panel">
+              <div class="section-heading">
+                <div><h2>Резолверы</h2><p>DoH, DoT и обычный DNS по UDP/TCP</p></div>
+                <button class="icon-btn" id="btn-refresh-dns" title="Обновить состояние SmartDNS" aria-label="Обновить состояние SmartDNS">↻</button>
+              </div>
+              <details class="dns-resolvers-group">
+                <summary class="queue-card-heading dns-group-summary"><span class="dns-group-arrow" aria-hidden="true">▼</span><strong>Список резолверов</strong></summary>
+                <div id="dns-resolvers" class="dns-resolver-list skeleton-lines"></div>
+              </details>
+            </section>
+          </div>
+          <section class="panel dns-routes-panel">
+            <div class="section-heading">
+              <div><h2>Геоблокируемые сервисы</h2><p>Один тумблер направляет корневые домены и указанные FQDN всей группы в выбранный резолвер</p></div>
+              <div class="dns-heading-actions"><div class="search-field dns-search"><span aria-hidden="true">⌕</span><input id="dns-service-search" type="search" placeholder="Сервис или домен"></div><button class="btn" id="btn-dns-pending" disabled title="Доступно после обновления панели">Изменения маршрутов</button><button class="btn" id="btn-refresh-dns-catalog" data-busy-label="Обновляю" disabled title="Доступно после обновления панели">Обновить списки</button></div>
+            </div>
+            <div id="dns-routes" class="dns-route-list skeleton-lines"></div>
+          </section>
+          <section class="panel dns-config-panel">
+            <div class="section-heading">
+              <div><h2>Сгенерированная конфигурация</h2><p>SmartDNS server groups и точные nameserver-правила</p></div>
+              <button class="btn" id="btn-toggle-dns-config">Показать конфиг</button>
+            </div>
+            <pre id="dns-config" class="code-block hidden"></pre>
+          </section>
+        </section>
+
+        <section class="page" id="page-peers" data-page-panel="peers">
+          <section class="panel">
+            <div class="section-heading"><div><h2>Панели устройств</h2><p>Движок, хосты и очередь на каждом устройстве</p></div><button id="peers-refresh" class="btn">Обновить состояние</button></div>
+            <div id="peers-list" class="log-controls"></div>
+            <form class="log-controls" id="peers-form">
+              <label>Название <input id="peer-name" maxlength="80" required></label>
+              <label>Адрес панели <input id="peer-url" type="url" placeholder="http://192.0.2.10:8765" required></label>
+              <label>Логин для HTTPS <input id="peer-login" type="text" maxlength="64" autocomplete="off"></label>
+              <label>Пароль для HTTPS <input id="peer-password" type="password" maxlength="128" autocomplete="new-password"></label>
+              <label class="log-check"><input id="peer-local" type="checkbox"> Эта панель</label>
+              <label class="log-check" id="peer-clear-label" hidden><input id="peer-clear-login" type="checkbox"> Забыть пароль</label>
+              <button type="submit" class="btn primary" id="peer-add">Добавить панель</button>
+              <button type="button" class="btn hidden" id="peer-cancel-edit">Отмена</button>
+            </form>
+          </section>
+          <section class="panel">
+            <div class="section-heading"><div><h2>Синхронизация</h2><p>Сервисы, хосты, назначения и совместимые пресеты. DNS, пароли и журналы хранятся на каждом устройстве отдельно.</p></div></div>
+            <form id="peer-sync-form" class="log-controls">
+              <label>Ключ связи <input id="peer-key" type="password" autocomplete="new-password" maxlength="64" placeholder="64 шестнадцатеричных символа"></label>
+              <label>Мастер-панель <select id="peer-master"><option value="">Не выбрана</option></select></label>
+              <label class="log-check"><input id="peer-auto" type="checkbox"> Автосинхронизация</label>
+              <button class="btn primary" type="submit" id="peer-save-sync">Сохранить</button>
+            </form>
+            <p id="peer-sync-status" aria-live="polite"></p>
+          </section>
+        </section>
+        <section class="page" id="page-logs" data-page-panel="logs">
+          <section class="panel">
+            <div class="section-heading">
+              <div><h2>Журнал проверок</h2><p>Запросы диагностики и подбора из этой панели</p></div>
+              <button class="btn" id="logs-refresh">Обновить</button>
+            </div>
+            <form class="log-controls" id="log-probe-form">
+              <label>Проверить хост <input id="log-probe-host" placeholder="example.com" maxlength="253" required></label>
+              <button class="btn" id="log-probe-submit" type="submit">Записать проверку</button>
+            </form>
+            <div class="log-controls">
+              <label>Поиск <input id="logs-search" type="search" placeholder="Хост, IP или результат" maxlength="253"></label>
+              <label>Сервис <select id="logs-service"><option value="">Все</option></select></label>
+              <label>Действие <select id="logs-action"><option value="">Все</option><option value="allow">Allow</option><option value="block">Block · признаки блокировки</option><option value="unblocked">Unblocked · восстановлен</option><option value="other">Другие результаты</option></select></label>
+              <label>День <input id="logs-day" type="date"></label>
+              <label>Группировка <select id="logs-group"><option value="">Без группировки</option><option value="service">По сервису</option><option value="action">По действию</option></select></label>
+              <label>Сортировка <select id="logs-order"><option value="newest">Сначала новые</option><option value="oldest">Сначала старые</option><option value="host">По хосту</option><option value="latency">По задержке</option></select></label>
+              <label>Записей на странице <select id="logs-limit"><option>25</option><option>50</option><option selected>100</option><option>200</option><option>500</option></select></label>
+              <label class="log-check"><input id="logs-live" type="checkbox"> Автообновление</label>
+              <label class="log-check"><input id="logs-colors" type="checkbox"> Подсветка</label>
+            </div>
+            <div class="log-controls">
+              <button class="btn primary" id="logs-scan-all">Весь фильтр в подбор</button>
+              <button class="btn" id="logs-scan-page">Эту страницу в подбор</button>
+              <button class="btn" id="logs-archive">Выгрузить архив</button>
+              <button class="btn danger-quiet" id="logs-clear">Очистить журнал</button>
+            </div>
+            <p id="logs-summary" aria-live="polite"></p>
+            <div id="logs-results" tabindex="0" role="region" aria-label="Записи журнала"></div>
+            <div class="log-controls">
+              <button class="btn" id="logs-prev" disabled>Назад</button>
+              <button class="btn" id="logs-next" disabled>Далее</button>
+            </div>
+          </section>
+        </section>
+
+        <dialog id="log-scan-dialog" class="modal">
+          <form id="log-scan-form">
+            <h2>Подбор для <span id="log-scan-host"></span></h2>
+            <label id="log-scan-group">Пользовательский сервис <select id="log-scan-service"></select></label>
+            <p id="log-scan-existing" hidden>Хост уже в списке. Подбор запустится в его сервисе.</p>
+            <div class="log-controls">
+              <button class="btn" id="log-scan-close" type="button">Отмена</button>
+              <button class="btn primary" id="log-scan-submit" type="submit">Запустить подбор</button>
+            </div>
+          </form>
+        </dialog>
+
+        <section class="page" id="page-settings" data-page-panel="settings">
+          <div class="settings-grid">
+            <section class="panel">
+              <div class="section-heading"><div><h2>Запуск и применение</h2><p>Поведение локального движка</p></div></div>
+              <label class="setting-row" for="autostart">
+                <span><strong>Автозапуск при входе</strong><small>Планировщик запускает пресет с повышенными правами</small></span>
+                <input id="autostart" type="checkbox"><span class="switch" aria-hidden="true"></span>
+              </label>
+              <label class="setting-row" for="settings-quick-apply">
+                <span><strong>Сразу применять изменения</strong><small>Если zapret2 работает, стратегия вызывает контролируемый перезапуск</small></span>
+                <input id="settings-quick-apply" type="checkbox" checked><span class="switch" aria-hidden="true"></span>
+              </label>
+              <label class="setting-row" for="settings-auto-scan">
+                <span><strong>Автоматически подбирать рабочие стратегии при деградации обхода</strong><small>При открытии панели и проверке диагностики. Во время подбора обход временно перезапускается.</small></span>
+                <input id="settings-auto-scan" type="checkbox"><span class="switch" aria-hidden="true"></span>
+              </label>
+              <label class="setting-row" for="settings-auto-smartdns-ip">
+                <span><strong>Автоматически направлять недоступные по IP хосты через SmartDNS</strong><small>Используется резолвер по умолчанию. Система должна использовать SmartDNS как DNS-сервер.</small></span>
+                <input id="settings-auto-smartdns-ip" type="checkbox"><span class="switch" aria-hidden="true"></span>
+              </label>
+              <label class="setting-row" for="settings-blockcheck-fallback">
+                <span><strong>Использовать blockcheck2, если пресеты не помогли</strong><small>Резервный подбор может занять много времени; найденная стратегия проверяется перед применением.</small></span>
+                <input id="settings-blockcheck-fallback" type="checkbox" disabled><span class="switch" aria-hidden="true"></span>
+              </label>
+              <form class="setting-row" id="access-form" autocomplete="off" hidden>
+                <span><strong>Доступ к панели по сети</strong><small id="access-hint">Позволяет открывать панель с других устройств по логину и паролю. Ярлык на рабочем столе входит автоматически.</small></span>
+                <span class="access-fields"><label class="access-toggle"><input id="access-enabled" type="checkbox"><span>Включить</span></label><input id="access-username" type="text" placeholder="Логин" maxlength="64" aria-label="Логин"><input id="access-password" type="password" placeholder="Новый пароль" minlength="8" maxlength="128" aria-label="Новый пароль" autocomplete="new-password"><button class="button" type="submit">Сохранить</button></span>
+              </form>
+              <div class="runtime-facts" id="runtime-facts"></div>
+            </section>
+            <section class="panel">
+              <div class="section-heading"><div><h2>Автоматика при старте ОС</h2><p>Выполняется один раз за загрузку</p></div></div>
+              <label class="setting-row" for="settings-startup-engine">
+                <span><strong>Обновлять движок zapret2</strong><small>Официальный релиз bol-van, проверка SHA-256, резервная копия и откат</small></span>
+                <input id="settings-startup-engine" type="checkbox" checked><span class="switch" aria-hidden="true"></span>
+              </label>
+              <label class="setting-row" for="settings-startup-services">
+                <span><strong>Обновлять сервисы из iplist</strong><small>Новые домены добавляются с сохранением стратегий; старые не удаляются автоматически</small></span>
+                <input id="settings-startup-services" type="checkbox" checked><span class="switch" aria-hidden="true"></span>
+              </label>
+              <label class="setting-row" for="settings-startup-strategies">
+                <span><strong>Обновлять каталог стратегий</strong><small>Импортируются только совместимые и проверяемые пресеты</small></span>
+                <input id="settings-startup-strategies" type="checkbox" checked><span class="switch" aria-hidden="true"></span>
+              </label>
+              <label class="setting-row" for="settings-startup-dns">
+                <span><strong>Обновлять DNS-каталог</strong><small>Новые домены включённых маршрутов сохраняются как ожидающие подтверждения</small></span>
+                <input id="settings-startup-dns" type="checkbox" checked><span class="switch" aria-hidden="true"></span>
+              </label>
+              <label class="setting-row" for="settings-startup-scan">
+                <span><strong>Проверять и подбирать недоступные хосты</strong><small>Быстрая проверка; перебираются только подтверждённые DPI-сбои с обходом</small></span>
+                <input id="settings-startup-scan" type="checkbox" checked><span class="switch" aria-hidden="true"></span>
+              </label>
+            </section>
+            <section class="panel">
+              <div class="section-heading"><div><h2>Хранение логов</h2><p>Локальный журнал запросов диагностики и подбора</p></div></div>
+              <form id="log-settings-form">
+                <div class="log-controls">
+                  <label class="log-check"><input id="log-settings-enabled" type="checkbox"> Записывать проверки</label>
+                  <label>Дней <input id="log-settings-days" type="number" min="1" max="365" required></label>
+                  <label>Максимум записей <input id="log-settings-count" type="number" min="100" max="100000" required></label>
+                  <label>Размер, МиБ <input id="log-settings-size_mb" type="number" min="1" max="32" required></label>
+                </div>
+                <button class="btn" id="log-settings-save" type="submit" disabled>Сохранить</button>
+              </form>
+            </section>
+            <section class="panel">
+              <div class="section-heading"><div><h2>Обновление zapret2</h2><p>Официальные релизы bol-van</p></div></div>
+              <p id="update-status">Проверьте наличие новой версии движка.</p>
+              <div class="settings-actions"><button class="btn" id="btn-update-check">Проверить обновления</button><button class="btn primary hidden" id="btn-update-install">Обновить движок</button></div>
+            </section>
+            <section class="panel">
+              <div class="section-heading"><div><h2>Резервная копия</h2><p>Списки, стратегии и настройки</p></div></div>
+              <div class="settings-actions">
+                <button class="btn primary" id="btn-backup">Копия на рабочий стол</button>
+                <button class="btn" id="btn-export">Экспорт JSON</button>
+                <button class="btn" id="btn-import">Импорт JSON</button>
+                <input type="file" id="import-file" accept=".json,application/json" hidden>
+              </div>
+            </section>
+          </div>
+          <section class="panel">
+            <div class="section-heading">
+              <div><h2>Фактически применённые профили</h2><p>То, с чем был подтверждён запуск capture</p></div>
+              <button class="btn" id="btn-show-args">Итоговая команда</button>
+            </div>
+            <div id="applied-profiles" class="profile-list muted-empty">zapret2 выключен или профили не подтверждены</div>
+            <pre id="args-output" class="code-block hidden"></pre>
+          </section>
+        </section>
+      </main>
+    </section>
+  </div>
+
+  <dialog id="dns-pending-dialog" class="modal task-modal">
+    <div class="modal-head"><div><h2>Новые домены DNS-маршрутов</h2><p>Выберите изменения для включённых сервисов. Перед применением проверяются конфликты резолверов; SmartDNS будет перезапущен.</p></div><button class="icon-btn" data-close-dialog="dns-pending-dialog" aria-label="Закрыть">×</button></div>
+    <div id="dns-pending-results" style="max-height:55vh;overflow:auto"></div>
+    <div class="modal-actions"><button class="btn" data-close-dialog="dns-pending-dialog">Закрыть</button><button class="btn primary" id="dns-pending-apply">Применить выбранные</button></div>
+  </dialog>
+  <dialog id="catalog-refresh-dialog" class="modal task-modal">
+    <div class="modal-head"><div><h2>Обновление списков</h2><p>Выберите подходящие домены из community-списка. Существующие хосты и стратегии сохраняются.</p></div><button class="icon-btn" data-close-dialog="catalog-refresh-dialog" aria-label="Закрыть">×</button></div>
+    <div id="catalog-refresh-results" style="max-height:55vh;overflow:auto"></div>
+    <div class="modal-actions"><button class="btn" data-close-dialog="catalog-refresh-dialog">Закрыть</button><button class="btn primary" id="catalog-refresh-apply">Добавить выбранные</button></div>
+  </dialog>
+  <dialog id="host-dialog" class="modal">
+    <form method="dialog" id="host-form">
+      <div class="modal-head"><div><h2>Добавить хост</h2><p>Домен будет записан в выбранный hostlist</p></div><button type="button" class="icon-btn" data-close-dialog="host-dialog" aria-label="Закрыть">×</button></div>
+      <label class="field"><span>Домен</span><input id="new-host" required placeholder="example.com" autocomplete="off"></label>
+      <label class="field"><span>Сервис</span><select id="new-host-service"></select></label>
+      <label class="check-row"><input id="new-host-scan" type="checkbox" checked> Сразу подобрать стратегию</label>
+      <div class="modal-actions"><button type="button" class="btn" data-close-dialog="host-dialog">Отмена</button><button type="submit" value="default" class="btn primary">Добавить</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="service-dialog" class="modal">
+    <form method="dialog" id="service-form">
+      <div class="modal-head"><div><h2>Новый список</h2><p>Для нестандартного сервиса или своего набора доменов</p></div><button type="button" class="icon-btn" data-close-dialog="service-dialog" aria-label="Закрыть">×</button></div>
+      <label class="field"><span>Имя латиницей</span><input id="new-service-name" required placeholder="myservice" pattern="[A-Za-z_][A-Za-z0-9_]*" autocomplete="off"></label>
+      <label class="field"><span>Домены, по одному в строке</span><textarea id="new-service-hosts" rows="7" required placeholder="example.com&#10;cdn.example.com"></textarea></label>
+      <label class="check-row"><input id="new-service-quic" type="checkbox"> Обрабатывать QUIC / UDP 443</label>
+      <label class="check-row"><input id="new-service-scan" type="checkbox"> Сразу подобрать стратегии</label>
+      <div class="modal-actions"><button type="button" class="btn" data-close-dialog="service-dialog">Отмена</button><button type="submit" value="default" class="btn primary">Создать</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="resolver-dialog" class="modal">
+    <form method="dialog" id="resolver-form">
+      <div class="modal-head"><div><h2 id="resolver-dialog-title">Добавить DNS-резолвер</h2><p>URL DoH либо адрес DoT/UDP/TCP</p></div><button type="button" class="icon-btn" data-close-dialog="resolver-dialog" aria-label="Закрыть">×</button></div>
+      <input id="resolver-id" type="hidden">
+      <label class="field"><span>Название</span><input id="resolver-name" required placeholder="Control D Smart DNS" autocomplete="off"></label>
+      <label class="field"><span>Протокол</span><select id="resolver-protocol"><option value="doh">DoH (HTTPS)</option><option value="dot">DoT (TLS)</option><option value="udp">DNS UDP</option><option value="tcp">DNS TCP</option></select></label>
+      <label class="field"><span>Адрес</span><input id="resolver-endpoint" required placeholder="https://example.com/dns-query" autocomplete="off"></label>
+      <label class="check-row"><input id="resolver-smart" type="checkbox"> Smart DNS возвращает прокси-адреса для георазблокировки</label>
+      <label class="check-row"><input id="resolver-default" type="checkbox"> Использовать для обычных DNS-запросов</label>
+      <div class="modal-actions"><button type="button" class="btn" data-close-dialog="resolver-dialog">Отмена</button><button type="submit" value="default" class="btn primary">Сохранить</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="task-dialog" class="modal task-modal">
+    <div class="modal-head"><div><h2 id="task-title">Задание</h2><p id="task-status"></p></div><button class="icon-btn" data-close-dialog="task-dialog" aria-label="Закрыть">×</button></div>
+    <div id="task-queue-detail"></div>
+    <pre class="task-log" id="task-log"></pre>
+    <div class="modal-actions"><button class="btn danger-quiet hidden" id="btn-cancel-task">Отменить задание</button><button class="btn" data-close-dialog="task-dialog">Закрыть</button></div>
+  </dialog>
+
+  <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
+  <script src="/app.js?v=portable-compact-1"></script>
+</body>
+</html>

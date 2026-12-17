@@ -1,0 +1,14 @@
+[Unit]
+Description=nfqws2 DPI engine in zapretns
+Requires=zapret-netns.service
+After=zapret-netns.service
+
+[Service]
+Type=simple
+ExecStart=/sbin/ip netns exec zapretns /opt/zapret2/binaries/my/nfqws2 @/opt/zapret2/netns/nfqws2.args
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=3
+
+[Install]
+WantedBy=multi-user.target
