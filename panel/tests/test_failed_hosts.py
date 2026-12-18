@@ -7,6 +7,19 @@ import engine
 
 
 class FailedHostsTests(unittest.TestCase):
+    def test_bulk_queue_skips_paused_without_creating_host(self):
+        store = {'hosts': {}, 'services': {}, 'checks': {}}
+        with patch.object(failed_hosts, 'read', return_value={'example.com': {'paused': True}}), \
+             patch.object(engine, 'tasks_paused', return_value=False), \
+             patch.object(engine, 'load_store', return_value=store), \
+             patch.object(engine, '_tasks', []), \
+             patch.object(engine, 'enqueue') as enqueue:
+            result = engine.enqueue_logged_hosts(['example.com'])
+        self.assertEqual(result['paused'], 1)
+        self.assertEqual(result['queued'], 0)
+        self.assertEqual(store['hosts'], {})
+        enqueue.assert_not_called()
+
     def test_repeated_failures_persist_until_cleared(self):
         with tempfile.TemporaryDirectory() as directory, patch.object(failed_hosts, 'PATH', os.path.join(directory, 'state.json')):
             self.assertFalse(failed_hosts.record_exhausted('example.com')['paused'])

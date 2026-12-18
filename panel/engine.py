@@ -940,7 +940,10 @@ def enqueue_logged_hosts(hosts: list[str]) -> dict:
         pending.update(task['current_host'] for task in _tasks
                        if task['status'] == 'running' and task.get('current_host'))
         disabled = {host for host in hosts if store['hosts'].get(host, {}).get('enabled') is False}
-        queued = [host for host in hosts if host not in pending and host not in disabled]
+        import failed_hosts
+        failures = failed_hosts.read()
+        paused = {host for host in hosts if failed_hosts.paused(host, failures)}
+        queued = [host for host in hosts if host not in pending and host not in disabled and host not in paused]
         added = [host for host in queued if host not in store['hosts']]
         if added:
             service_id = 'logs'
@@ -958,8 +961,8 @@ def enqueue_logged_hosts(hosts: list[str]) -> dict:
             save_store(store)
         task = enqueue('scan', '[ LOGS ] · ' + str(len(queued)) + ' хостов', queued) if queued else None
         return {'matched': len(hosts), 'added': len(added), 'queued': len(queued),
-                'already_queued': sum(host in pending and host not in disabled for host in hosts),
-                'disabled': len(disabled), 'task': task['id'] if task else None}
+                'already_queued': sum(host in pending and host not in disabled and host not in paused for host in hosts),
+                'disabled': len(disabled - paused), 'paused': len(paused), 'task': task['id'] if task else None}
 
 
 def cancel_task(task_id: int) -> tuple[bool, str]:
@@ -1089,11 +1092,16 @@ def _worker_loop() -> None:
             elif task["kind"] == "log_probe":
                 if not task['cancel']:
                     host = task["hosts"][0]
-                    result = probe_exact_host(host, store)
-                    store['checks'].setdefault(host, {})['on'] = {**result, 'ts': time.time()}
-                    save_hosts(store, [host])
-                    task["result"] = {'host': host, 'state': result.get('state'), 'code': result.get('code')}
-                    _tlog(task, f"{host}: {probe_mod.BLOCK_HINTS.get(result['state'], result['state'])}")
+                    import failed_hosts
+                    if failed_hosts.paused(host):
+                        task['result'] = {'host': host, 'paused': True}
+                        _tlog(task, f'{host}: проверка приостановлена до ручного снятия отметки')
+                    else:
+                        result = probe_exact_host(host, store)
+                        store['checks'].setdefault(host, {})['on'] = {**result, 'ts': time.time()}
+                        save_hosts(store, [host])
+                        task["result"] = {'host': host, 'state': result.get('state'), 'code': result.get('code')}
+                        _tlog(task, f"{host}: {probe_mod.BLOCK_HINTS.get(result['state'], result['state'])}")
             else:
                 _run_scan(task, store)
                 if not task['cancel'] and winws_processes():
@@ -1299,6 +1307,10 @@ def _run_scan(task: dict, store: dict) -> None:
                 host = task["host_queue"].pop(0)
                 task["current_host"] = host
                 task["strategy_index"] = 0
+            if failed_hosts.paused(host):
+                _tlog(task, f'{host}: подбор приостановлен до ручного снятия отметки')
+                task['current_host'] = None
+                continue
             base = pending_map[host]
             _tlog(task, f"Подбираю стратегию для {host}")
             if task["cancel"]:

@@ -1816,7 +1816,7 @@ async function scanLogBatch(scope) {
   if (!matched) throw new Error("По этому фильтру нет подходящих хостов.");
   if (!window.confirm(`Уникальных хостов: ${matched}. Поставить их в очередь на подбор? Новые хосты попадут в [ LOGS ].`)) return;
   const result = await api("/api/logs/scan-bulk", request);
-  const skipped = result.disabled + result.already_queued;
+  const skipped = result.disabled + result.already_queued + (result.paused || 0);
   toast(`В очереди: ${result.queued} · добавлено в [ LOGS ]: ${result.added}`
     + (skipped ? ` · пропущено: ${skipped} (выключены или уже в очереди)` : ""),
     result.queued ? "success" : "info");
