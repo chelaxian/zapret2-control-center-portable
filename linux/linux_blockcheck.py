@@ -61,6 +61,8 @@ def run(host, cancelled, log, force=False, deadline_seconds=1800):
                 lines.put(None)
             threading.Thread(target=reader, daemon=True).start()
             last = None
+            saw_summary = False
+            finished = False
             deadline = time.monotonic() + deadline_seconds
             try:
                 while time.monotonic() < deadline and not cancelled():
@@ -69,7 +71,10 @@ def run(host, cancelled, log, force=False, deadline_seconds=1800):
                     except queue.Empty:
                         continue
                     if line is None:
+                        finished = True
                         break
+                    if line.startswith('* SUMMARY'):
+                        saw_summary = True
                     if line.startswith('- curl_test_'):
                         last = candidate(line, host)
                     elif line == '!!!!! AVAILABLE !!!!!':
@@ -80,6 +85,10 @@ def run(host, cancelled, log, force=False, deadline_seconds=1800):
                         last = None
                     if line.startswith(('- curl_test_', '!!!!! AVAILABLE', 'UNAVAILABLE', '* SUMMARY')):
                         log(line[:500])
+                if cancelled():
+                    return None
+                if not finished or process.wait(timeout=5) != 0 or not saw_summary:
+                    raise RuntimeError('blockcheck2 не завершил полный подбор')
                 return None
             finally:
                 if process.poll() is None:

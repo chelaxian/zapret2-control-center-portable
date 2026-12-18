@@ -1241,9 +1241,16 @@ def smartdns_preflight(task, store, measurements):
 
 
 def _run_scan(task: dict, store: dict) -> None:
+    import failed_hosts
+    failures = failed_hosts.read()
     with _tasks_lock:
-        hosts = list(task.get("host_queue", task["hosts"]))
+        hosts = [host for host in task.get("host_queue", task["hosts"]) if not failed_hosts.paused(host, failures)]
+        task['host_queue'] = hosts.copy()
         task["stage"] = "baseline"
+    if not hosts:
+        _tlog(task, 'Проверки приостановлены до снятия отметки')
+        task['result'] = {}
+        return
     was_running = bool(winws_processes())
     results: dict[str, dict] = {}
 
@@ -1333,6 +1340,8 @@ def _try_strategies(task: dict, host: str, store: dict) -> dict:
     with open(SCAN_LIST, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(host + "\n")
 
+    spawn_failed = False
+    tested = 0
     for index, entry in enumerate(strat.TLS_STRATEGIES):
         task["strategy_index"] = index
         started_test = time.monotonic()
@@ -1351,12 +1360,16 @@ def _try_strategies(task: dict, host: str, store: dict) -> dict:
 
         ok, msg = _spawn(args)
         if not ok:
+            spawn_failed = True
             _tlog(task, f"  {entry['title']}: winws2 не стартовал — пропускаю")
             continue
         if "без подтверждения готовности" in msg:
             # Only the exceptional unconfirmed startup needs a grace period.
             time.sleep(1.2)
         result = _probe_twice(host, store, 'strategy', entry['id'])
+        tested += 1
+        if result.get('category') != 'blocked' and not probe_mod.probe_ok(result):
+            spawn_failed = True
         task["strategy_times"].append(time.monotonic() - started_test)
         task["strategy_index"] = index + 1
         if probe_mod.probe_ok(result):
@@ -1367,6 +1380,7 @@ def _try_strategies(task: dict, host: str, store: dict) -> dict:
                 stop_zapret(unload_driver=False)
                 return {"strategy": None, "reason": "отменено"}
             if not probe_mod.probe_ok(confirmed):
+                spawn_failed = True
                 hint = probe_mod.BLOCK_HINTS.get(confirmed.get("state"), confirmed.get("state"))
                 _tlog(task, f"  ⚠ {entry['title']}: первый ответ есть, повторная проверка не прошла — {hint}")
                 continue
@@ -1375,6 +1389,8 @@ def _try_strategies(task: dict, host: str, store: dict) -> dict:
             if host not in store["hosts"]:
                 store["hosts"][host] = {"service": guess_service(host, store)}
             store["hosts"][host]["strategy"] = entry["id"]
+            import failed_hosts
+            failed_hosts.clear(host)
             store["checks"].setdefault(host, {})["on"] = {**result, "ts": time.time()}
             save_hosts(store, [host])
             stop_zapret(unload_driver=False)
@@ -1385,7 +1401,17 @@ def _try_strategies(task: dict, host: str, store: dict) -> dict:
     stop_zapret(unload_driver=False)
     _tlog(task, f"{host}: ни одна из {len(strat.TLS_STRATEGIES)} стратегий не помогла")
     if blockcheck_fallback_enabled() and not task['cancel']:
-        return _try_blockcheck_fallback(task, host, store)
+        fallback = _try_blockcheck_fallback(task, host, store)
+        if tested and not spawn_failed and not task['cancel'] and fallback.get('reason') == 'blockcheck2 не нашёл совместимую стратегию':
+            import failed_hosts
+            failed_hosts.record_exhausted(host)
+        elif fallback.get('strategy'):
+            import failed_hosts
+            failed_hosts.clear(host)
+        return fallback
+    if tested and not spawn_failed and not task['cancel']:
+        import failed_hosts
+        failed_hosts.record_exhausted(host)
     return {"strategy": None, "reason": "рабочая стратегия не найдена"}
 
 
@@ -1506,7 +1532,9 @@ def check_all(store: dict, verify_all_blocked: bool = False, task: dict | None =
     initial_processes = set(winws_processes())
     running = bool(initial_processes)
     slot = "on" if running else "off"
-    hosts = list(store["hosts"])
+    import failed_hosts
+    failure_snapshot = failed_hosts.read()
+    hosts = [host for host in store["hosts"] if not failed_hosts.paused(host, failure_snapshot)]
     out: dict[str, dict] = {}
 
     if task is not None:

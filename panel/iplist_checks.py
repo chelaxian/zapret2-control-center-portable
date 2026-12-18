@@ -38,6 +38,8 @@ def save_batch(slot, measurements):
 
 
 def targets(store, roots=None, full=False):
+    import failed_hosts
+    failures = failed_hosts.read()
     selected = groups(store)
     if roots is not None:
         selected = {root: selected[root] for root in roots if root in selected}
@@ -45,11 +47,14 @@ def targets(store, roots=None, full=False):
     for root, data in selected.items():
         hosts = data['hosts'] if full else iplist_matching.choose_quick_sample(root, data['hosts'])
         result.update(hosts)
-    return sorted(result)
+    return sorted(host for host in result if not failed_hosts.paused(host, failures))
 
 
 def run(task, store, engine, hosts):
     """Check bounded batches; no strategy changes or process restarts."""
+    import failed_hosts
+    failures = failed_hosts.read()
+    hosts = [host for host in hosts if not failed_hosts.paused(host, failures)]
     initial = set(engine.winws_processes())
     slot = 'on' if initial else 'off'
     task.update(stage='checking', check_phase='primary', check_done=0,

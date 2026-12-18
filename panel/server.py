@@ -598,13 +598,16 @@ class Handler(BaseHTTPRequestHandler):
                     self._send_json({'error': 'Некорректная страница'}, 400)
                     return
                 checks = iplist_checks.read_checks()
+                import failed_hosts
+                failures = failed_hosts.read()
                 hosts = groups[root]['hosts']
                 entries = []
                 for host in hosts[offset:offset + 100]:
                     values = {**store.get('checks', {}).get(host, {}), **checks.get(host, {})}
                     metadata = store.get('hosts', {}).get(host, {})
                     entries.append({'host': host, 'on': _slot(values.get('on')), 'off': _slot(values.get('off')),
-                                    'strategy': metadata.get('strategy'), 'owner': metadata.get('service')})
+                                    'strategy': metadata.get('strategy'), 'owner': metadata.get('service'),
+                                    'retry_paused': failed_hosts.paused(host, failures)})
                 self._send_json({'root': root, 'service': groups[root]['service'], 'total': len(hosts),
                                  'offset': offset, 'hosts': entries})
             else:
@@ -731,7 +734,7 @@ class Handler(BaseHTTPRequestHandler):
             }, 409)
             return
 
-        if path.startswith(('/api/logs/', '/api/peers/')) or path in ("/api/peers", "/api/catalog/refresh-preview", "/api/catalog/refresh-apply", "/api/services/rename", "/api/strategies/refresh", "/api/dns/group-routes", "/api/dns/catalog-refresh", "/api/dns/catalog-apply"):
+        if path.startswith(('/api/logs/', '/api/peers/')) or path in ("/api/hosts/retry-enable", "/api/peers", "/api/catalog/refresh-preview", "/api/catalog/refresh-apply", "/api/services/rename", "/api/strategies/refresh", "/api/dns/group-routes", "/api/dns/catalog-refresh", "/api/dns/catalog-apply"):
             if (self.headers.get("Origin", "") not in {f"http://{host}" for host in ALLOWED_HOSTS}
                     or self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() != "application/json"):
                 self._send_json({"error": "Недопустимый источник запроса"}, 403)
@@ -980,6 +983,10 @@ class Handler(BaseHTTPRequestHandler):
             if not request_log.HOST.fullmatch(host):
                 self._send_json({'error': 'Некорректное имя хоста'}, 400)
                 return
+            import failed_hosts
+            if failed_hosts.paused(host):
+                self._send_json({'error': 'Сначала снимите отметку приостановки проверок'}, 409)
+                return
             if path == "/api/logs/probe":
                 try:
                     task = engine.enqueue('log_probe', f'Проверка {host}', [host])
@@ -1031,6 +1038,15 @@ class Handler(BaseHTTPRequestHandler):
             if data.get("scan", True):
                 engine.enqueue("scan", host, [host])
             self._send_json({"ok": True, "host": host, "service": service})
+
+        elif path == "/api/hosts/retry-enable":
+            import failed_hosts
+            host = str(data.get('host') or '').lower().rstrip('.')
+            if not request_log.HOST.fullmatch(host):
+                self._send_json({'error': 'Некорректное имя хоста'}, 400)
+                return
+            failed_hosts.clear(host)
+            self._send_json({'ok': True})
 
         elif path == "/api/hosts/delete":
             host = (data.get("host") or "").strip().lower()
@@ -1480,6 +1496,8 @@ class Handler(BaseHTTPRequestHandler):
     # --- общее -------------------------------------------------------------
 
     def _hosts_payload(self, store: dict | None = None) -> dict:
+        import failed_hosts
+        failures = failed_hosts.read()
         store = store or engine.load_store()
         services = {}
         for name, svc in store["services"].items():
@@ -1509,6 +1527,7 @@ class Handler(BaseHTTPRequestHandler):
             checks = store["checks"].get(host, {})
             services[service]["hosts"].append({
                 "host": host,
+                "retry_paused": failed_hosts.paused(host, failures),
                 "enabled": meta.get("enabled") is not False,
                 # Только типы учёток и имена маскировки. Сами секреты наружу не отдаём:
                 # панель слушает localhost, но это не повод класть ключи в HTTP-ответ.

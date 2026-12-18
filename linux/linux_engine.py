@@ -248,7 +248,7 @@ def blockcheck_candidate(task, host):
     engine.log_probe(host, engine.load_store(), result, 'blockcheck', entry['id'])
     if result.get('category') != 'ok':
         engine._tlog(task, 'blockcheck2: кандидат не подтвердился в рабочем профиле')
-        return None
+        raise RuntimeError('кандидат blockcheck2 не подтвердился; полный подбор не завершён')
     with strategy_import.LOCK:
         existing = strategy_import.read(strict=True)
         valid = strategy_import.valid_saved(existing)
@@ -267,6 +267,7 @@ def blockcheck_candidate(task, host):
 
 def scan(task, store):
     """Test host candidates on queue 201 without stopping the production service."""
+    import failed_hosts
     results = {}
     proposed = {}
     task['stage'] = 'scanning'
@@ -277,6 +278,9 @@ def scan(task, store):
                     break
                 host = task['host_queue'].pop(0)
                 task['current_host'] = host
+            if failed_hosts.paused(host):
+                engine._tlog(task, f'{host}: подбор приостановлен до ручного снятия отметки')
+                continue
             engine._tlog(task, f'{host}: проверка стратегий в отдельной NFQUEUE')
             measurement = engine.probe_exact_host(host, store)
             if measurement.get('state') in engine.SMARTDNS_PRECHECK:
@@ -290,6 +294,8 @@ def scan(task, store):
                     task['current_host'] = None
                     continue
             selected = None
+            test_error = False
+            tested = 0
             for index, entry in enumerate(strategies.TLS_STRATEGIES):
                 if task.get('cancel'):
                     break
@@ -298,9 +304,13 @@ def scan(task, store):
                 try:
                     result = test_candidate(host, entry['args'])
                 except Exception as exc:
+                    test_error = True
                     engine._tlog(task, f'Ошибка изолированного теста: {exc}')
                     break
                 task['strategy_times'].append(time.monotonic() - start_time)
+                tested += 1
+                if result.get('category') not in {'ok', 'blocked'}:
+                    test_error = True
                 engine.log_probe(host, store, result, 'strategy', entry['id'])
                 if result.get('category') == 'ok':
                     selected = entry['id']
@@ -313,8 +323,12 @@ def scan(task, store):
                     selected = blockcheck_candidate(task, host)
                     if selected:
                         proposed[host] = selected
+                    elif tested and not test_error and not task.get('cancel'):
+                        failed_hosts.record_exhausted(host)
                 except Exception as exc:
                     engine._tlog(task, f'Ошибка резервного blockcheck2: {exc}')
+            if selected is None and tested and not test_error and not task.get('cancel') and not engine.blockcheck_fallback_enabled():
+                failed_hosts.record_exhausted(host)
             results[host] = {'strategy': selected, 'reason': 'найдена' if selected else 'не найдена'}
             task['current_host'] = None
         task['result'] = results
@@ -328,6 +342,8 @@ def scan(task, store):
             ok, message = start(fresh) if proposed else (False, 'Настройки хостов изменились во время подбора')
             if ok:
                 engine.save_hosts(fresh, list(proposed))
+                for host in proposed:
+                    failed_hosts.clear(host)
             engine._tlog(task, ('Применено: ' if ok else 'Не применено: ') + message)
     finally:
         task['current_host'] = None

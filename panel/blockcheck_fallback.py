@@ -73,17 +73,24 @@ def run(host, cancelled, log):
             lines.put(None)
     threading.Thread(target=reader, daemon=True).start()
     last = None
+    saw_summary = False
     deadline = time.monotonic() + 1800
     try:
         while True:
-            if cancelled() or time.monotonic() >= deadline:
+            if cancelled():
                 return None
+            if time.monotonic() >= deadline:
+                raise TimeoutError('blockcheck2 не завершился вовремя')
             try:
                 line = lines.get(timeout=0.3)
             except queue.Empty:
                 continue
             if line is None:
+                if proc.wait(timeout=5) != 0 or not saw_summary:
+                    raise RuntimeError('blockcheck2 завершился без полного результата')
                 return None
+            if line.startswith('* SUMMARY'):
+                saw_summary = True
             if line.startswith('- curl_test_'):
                 last = candidate(line, host)
             elif line == '!!!!! AVAILABLE !!!!!':
