@@ -222,6 +222,7 @@ def _discover_lists(store: dict) -> bool:
     """Сканирует files/ на предмет list-*.txt и создаёт недостающие сервисы +
     докидывает новые хосты из них в store['hosts']. Возвращает True, если что-то
     изменилось (тогда caller сохранит store)."""
+    from host_exclusions import auto_excluded
     changed = False
     try:
         files = [f for f in os.listdir(FILES_DIR)
@@ -267,7 +268,7 @@ def _discover_lists(store: dict) -> bool:
             with open(path, encoding="utf-8") as fh:
                 for line in fh:
                     host = line.strip()
-                    if host and not host.startswith("#"):
+                    if host and not host.startswith("#") and not auto_excluded(host):
                         if host not in store["hosts"]:
                             store["hosts"][host] = {"service": name, "strategy": None}
                             changed = True
@@ -328,12 +329,13 @@ def save_hosts(store: dict, hosts: list[str]) -> None:
 
 def _import_one_list(store: dict, name: str, svc: dict) -> None:
     """Подхватывает один хостлист из files/ в store['hosts'], не затирая уже известную мета."""
+    from host_exclusions import auto_excluded
     path = os.path.join(FILES_DIR, svc["list"])
     try:
         with open(path, encoding="utf-8") as fh:
             for line in fh:
                 host = line.strip()
-                if host and not host.startswith("#"):
+                if host and not host.startswith("#") and not auto_excluded(host):
                     store["hosts"].setdefault(host, {"service": name, "strategy": None})
     except OSError:
         pass
@@ -341,13 +343,14 @@ def _import_one_list(store: dict, name: str, svc: dict) -> None:
 
 def _import_existing_lists(store: dict) -> None:
     """Первый запуск: подхватываем хостлисты, которые уже лежат в files/."""
+    from host_exclusions import auto_excluded
     for name, svc in store["services"].items():
         path = os.path.join(FILES_DIR, svc["list"])
         try:
             with open(path, encoding="utf-8") as fh:
                 for line in fh:
                     host = line.strip()
-                    if host and not host.startswith("#"):
+                    if host and not host.startswith("#") and not auto_excluded(host):
                         store["hosts"][host] = {"service": name, "strategy": None}
         except OSError:
             continue

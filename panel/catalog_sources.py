@@ -7,6 +7,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import catalog
+from host_exclusions import auto_excluded
 
 PREVIEWS = {}
 _SNAPSHOT_LOCK = threading.Lock()
@@ -51,7 +52,7 @@ def fetch(ids):
         if len(parts) == 3:
             _, site, domain = parts
             domain = domain.lower().removeprefix('*.')
-            if DOMAIN.fullmatch(domain):
+            if DOMAIN.fullmatch(domain) and not auto_excluded(domain):
                 by_site.setdefault(site, set()).add(domain)
     found = {}
     for sid, site in requested.items():

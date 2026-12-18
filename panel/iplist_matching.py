@@ -3,6 +3,7 @@ import re
 import json
 from pathlib import Path
 from functools import lru_cache
+from host_exclusions import auto_excluded
 
 DOMAIN = re.compile(r'^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$')
 
@@ -12,7 +13,7 @@ def group_domains(wildcards, concrete_domains):
     roots = {d for d in roots if DOMAIN.fullmatch(d)}
     result = {root: [] for root in sorted(roots)}
     for host in sorted({d.lower().strip().rstrip('.') for d in concrete_domains}):
-        if not DOMAIN.fullmatch(host):
+        if not DOMAIN.fullmatch(host) or auto_excluded(host):
             continue
         labels = host.split('.')
         for index in range(len(labels) - 1):

@@ -476,11 +476,12 @@ BY_ID = {entry["id"]: entry for entry in POPULAR_SERVICES}
 
 def public_catalog(store: dict) -> list[dict]:
     """Return install state without exposing or mutating the store."""
+    from host_exclusions import auto_excluded
     services = store.get("services", {})
     hosts = store.get("hosts", {})
     result = []
     for entry in POPULAR_SERVICES:
-        entry = {**entry, "hosts": list(dict.fromkeys(entry["hosts"] + store.get("catalog_updates", {}).get(entry["id"], [])))}
+        entry = {**entry, "hosts": [host for host in dict.fromkeys(entry["hosts"] + store.get("catalog_updates", {}).get(entry["id"], [])) if not auto_excluded(host)]}
         target = entry.get('target_service', entry['id'])
         installed_hosts = sum(
             1 for host in entry["hosts"]

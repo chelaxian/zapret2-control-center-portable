@@ -193,6 +193,7 @@ def fetch(url):
 
 
 def apply(config, master_url, authoritative=False):
+    from host_exclusions import auto_excluded
     imported = strategy_import.valid_saved(config['strategies'])
     if len(imported) != len(config['strategies']):
         raise ValueError('Источник содержит несовместимые стратегии')
@@ -214,6 +215,7 @@ def apply(config, master_url, authoritative=False):
             incoming_unreachable = {}
         if not isinstance(services, dict) or not isinstance(hosts, dict) or not services:
             raise ValueError('Пустая или некорректная конфигурация')
+        hosts = {host: meta for host, meta in hosts.items() if not isinstance(host, str) or not auto_excluded(host)}
         list_names = set()
         for sid, svc in services.items():
             if (not isinstance(svc, dict) or not SERVICE_ID.fullmatch(sid) or not LIST_NAME.fullmatch(svc.get('list', ''))

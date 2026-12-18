@@ -799,6 +799,7 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as exc:
                 self._send_json({"error": f"Не удалось получить списки: {exc}"}, 502)
         elif path == "/api/catalog/refresh-apply":
+            from host_exclusions import auto_excluded
             preview = catalog_sources.PREVIEWS.get(str(data.get("token") or ""))
             selection = data.get("selection")
             if preview is None or not isinstance(selection, dict):
@@ -817,6 +818,9 @@ class Handler(BaseHTTPRequestHandler):
                 target = catalog.BY_ID[sid].get("target_service", sid)
                 values = overlay.setdefault(sid, [])
                 for host in hosts:
+                    if auto_excluded(host):
+                        skipped += 1
+                        continue
                     if host not in values:
                         values.append(host)
                     if target in store["services"]:
@@ -1007,6 +1011,10 @@ class Handler(BaseHTTPRequestHandler):
             self._send_json({'ok': True, 'task': task['id'], 'existing': existing is not None})
         elif path == "/api/hosts/add":
             host = (data.get("host") or "").strip().lower().strip(".")
+            from host_exclusions import auto_excluded
+            if auto_excluded(host):
+                self._send_json({"ok": False, "error": "Хост исключён из проверок"}, 400)
+                return
             service = (data.get("service") or "other").strip()
             if not host or " " in host or "/" in host:
                 self._send_json({"ok": False, "error": "некорректное имя хоста"}, 400)
